@@ -13,8 +13,9 @@ RUN git init /opt/hermes && \
     git config --system --add safe.directory /opt/hermes
 COPY requirements.txt requirements-test.txt /opt/
 RUN PYTHONPATH=/opt/hermes python -m pm.build_env --source /opt/hermes --export-requirements /opt/core-requirements.txt && \
-    python -m venv /opt/runtime && \
-    /opt/runtime/bin/python -m pip install --no-cache-dir -r /opt/core-requirements.txt -r /opt/requirements-test.txt
+    PYTHONPATH=/opt/hermes python -m pm.build_env --source /opt/hermes --out /opt/runtime --no-install-project --python /usr/local/bin/python && \
+    python -m pip --python /opt/runtime install --no-cache-dir -c /opt/core-requirements.txt -r /opt/requirements-test.txt && \
+    chmod -R a+rX /opt/runtime
 ENV HOME=/scratch/home TMPDIR=/scratch PYTHONDONTWRITEBYTECODE=1
 ENV HERMES_TEST_SOURCE=/opt/hermes
 USER 65532:65532
