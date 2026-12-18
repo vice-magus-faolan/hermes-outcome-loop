@@ -48,8 +48,11 @@ timeout --signal=TERM --kill-after=10s 300s docker run --rm --init --pull=never 
   --mount type=bind,src="$PWD",dst=/source,readonly outcome-loop-test
 ```
 
-The image uses official `NousResearch/hermes-agent` release `v0.22.2` and its locked
-dependencies. To test upstream main, rebuild before running the same container command:
+The image defaults to the official `NousResearch/hermes-agent` release `v0.22.2`.
+Hermes' package manager syncs the selected release or branch from its frozen lock,
+including dependency overrides. Pip adds this repository's test requirements under
+the exported Hermes constraints; the native tests import Hermes from its source
+checkout. To test upstream main, rebuild before running the same container command:
 
 ```sh
 docker build --build-arg HERMES_REF=main -t outcome-loop-test -f docker/Dockerfile .
