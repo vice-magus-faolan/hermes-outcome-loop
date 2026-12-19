@@ -1,60 +1,80 @@
-# Packaging and installation
+# Packaging, compatibility, removal and recovery
 
-This is a Hermes **directory plugin**, not a pip entry-point package. Ship the
-root `plugin.yaml`, `__init__.py`, relative `hermes_outcome_loop` package and fixed
-JSON schemas together. Registration exposes four tools in toolset `outcome`,
-with no hook or privileged override. Runtime dependencies are declared in the
-manifest: `jsonschema>=4.25.1,<5` and `referencing==0.37.0`. The bounded
-JSON Schema compatibility range lets Hermes's dependency manager retain its
-reviewed core version instead of blocking updates on an older plugin pin.
+Installation and tool selection are in the [README](../README.md#install). This page
+covers what the plugin ships, which Hermes versions are tested, and how to remove
+or recover it.
 
-The native integration tests target official Hermes release `v0.22.2` on
-Linux/Python 3.14, with weekly upstream-main compatibility checks. Test logs report
-the actual revision; other operating systems are unverified. Test source registration is distinct from live
-installation, dependency admission and tool visibility in an existing session.
+## What ships
 
-## Build
+This is a Hermes **directory plugin**, not a pip entry-point package. The root
+`plugin.yaml`, `__init__.py`, the relative `hermes_outcome_loop` package and the
+fixed JSON schemas ship together. Registration exposes four tools in toolset
+`outcome`, with no hook or built-in tool override. Runtime dependencies are declared
+in the manifest: `jsonschema>=4.25.1,<5` and `referencing==0.37.0`. The bounded
+JSON Schema range lets Hermes's dependency manager keep its own reviewed version
+instead of blocking updates on an older plugin pin. There is no plugin database or
+migration.
+
+## Compatibility
+
+Tested on Linux with Python 3.14 against the official Hermes release set by
+`HERMES_REF` in
+[docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
+(currently `v0.22.2`).
+CI tests that release on every pull request and push to `main`, and tests both that
+release and upstream Hermes `main` every Monday and on manual dispatch. Test logs
+report the exact Hermes revision. Other operating systems are untested.
+
+The tests load the plugin from source into a disposable profile. They don't run
+`hermes plugins install`, the dependency consent step or a live session, and they
+don't promise that install, enable or remove work offline; preparing dependencies
+may need the network.
+
+## Disable or remove
+
+Use the same `-p PROFILE` you installed with. Before you remove the plugin, make
+sure you have the full commit SHA it was installed from; see
+[find the installed commit](#find-the-installed-commit). Removal deletes the
+record that holds it.
 
 ```sh
-python3 scripts/package_plugin.py --output dist
+hermes -p PROFILE plugins disable hermes-outcome-loop
+hermes -p PROFILE plugins remove hermes-outcome-loop
+hermes -p PROFILE plugins list --user --json
 ```
 
-The output is a portable directory and reproducible tarball. Existing output
-paths, missing inputs and symlinked inputs are rejected. Tests, Docker, Git state
-and credentials are excluded. A tarball is transport, not a separate installer.
+Disabling takes effect in new sessions; restart a gateway for that profile if you
+run one. After removal, `list` no longer shows the plugin. Removing the plugin
+keeps every outcome comment and all task history on the board: they are ordinary
+Kanban comments, and Kanban stays the record. Don't delete board data to clean up.
 
-## Install in an explicitly chosen profile
+## Recover
 
-Use the native installer with an exact reviewed commit; these instructions do
-not authorize an assistant to change a live profile:
+If the plugin fails to load, run `hermes -p PROFILE plugins list` and
+`hermes -p PROFILE plugins doctor hermes-outcome-loop`, then disable it. Keep the
+error text and the full installed commit SHA. To recover, remove the plugin and
+install a complete reviewed commit again with the install commands in the README,
+and don't patch Hermes. Removing files doesn't unload code that's already running,
+so start a new session.
 
-```sh
-hermes plugins install https://github.com/vice-magus-faolan/hermes-outcome-loop.git --ref FULL_REVIEWED_40_CHARACTER_SHA --no-enable
-hermes plugins enable hermes-outcome-loop
-hermes plugins list --user --json
-hermes plugins doctor hermes-outcome-loop --ci
-```
+A missing schema, missing dependency or failed registration is a loading error,
+not an outcome assessment. See [the threat model](threat-model.md) for what the
+plugin can and can't do once loaded.
 
-Review native scan findings and dependency consent. Do not use `--force` to
-silence warnings, edit enablement to evade admission, or manually patch a shared
-Hermes dependency environment. Enable toolset `outcome` for the intended session;
-start a fresh session for newly available tools. The plugin needs access to the
-explicitly selected native board and existing task.
+### Find the installed commit
 
-## Disable, remove or recover
+`plugins list --user --json` shows only the first eight characters of the commit
+in `source` (`"git pinned@1a2b3c4d"`), and `plugins install --ref` refuses a short
+SHA. Use the full SHA you noted at install. To confirm it, or to find it for an
+existing install, read the profile's install record before you remove anything:
 
-Use `hermes plugins disable hermes-outcome-loop`, then a fresh session. If no
-longer needed, use `hermes plugins remove hermes-outcome-loop` and read back the
-plugin list. Never delete native board data: outcome comments, delivery events
-and runs remain canonical. There is no plugin-specific database or migration.
+1. `hermes profile show PROFILE` prints the profile's `Path`.
+2. Open `PATH/plugins/.install-metadata.json` (read it; don't edit it). The
+   `hermes-outcome-loop` entry has `"pinned": true` and the full SHA in
+   `"revision"`.
+3. Check that its first eight characters match `source` in
+   `plugins list --user --json`.
 
-Missing schemas/dependencies or failed registration are loader errors, not outcome
-assessments. Inspect `plugins list`/`doctor`, disable the plugin and preserve the
-error/revision. Recover through native installation of a complete reviewed
-artifact, not a Hermes core patch. Already loaded Python cannot be revoked merely
-by removing files; use a fresh session.
-
-Repository tests cover archive reproducibility, source registration and actual
-native outcome behavior. They do not test Hermes's package manager or promise
-fully offline install/enable/remove. Native dependency preparation may need the
-network. See [the threat model](threat-model.md).
+If the plugin is already removed and you didn't keep the full SHA, don't try to
+work it out from the eight characters. Review and choose a full commit SHA again, as
+for a first install.

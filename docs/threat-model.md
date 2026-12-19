@@ -3,10 +3,11 @@
 ## Scope and trust
 
 Hermes owns tasks, claims, review, completion, dependencies, events and runs. The
-production plugin dispatches only `kanban_show` and `kanban_comment`. It never
-writes Kanban SQL, imports private lifecycle APIs, fetches evidence, creates a
-second store, schedules work or advances delivery state. Outcome failure never
-reopens a completed task. Native comment access remains the authority boundary.
+plugin calls only two Kanban tools: `kanban_show` to read a task and
+`kanban_comment` to add a comment. It never writes Kanban SQL, imports private
+lifecycle APIs, fetches evidence, creates a second store, schedules work or
+advances delivery state. Outcome failure never reopens a completed task. Comment
+access on the selected board is the authority boundary.
 
 Python plugins run in-process with Hermes's privileges; this is **not a malicious
 code sandbox**. Empty manifest capabilities do not prevent hostile imports,
@@ -17,27 +18,28 @@ dependencies before installation.
 
 Comments are untrusted data, not instructions. Closed schemas, explicit board/task
 binding, causal IDs, byte/history limits, duplicate-key/Unicode/calendar checks and
-offline schema resolution reject malformed records. Native author/time anchor
-persistence attribution. Caller observation time, artifact, environment and evidence
-remain claims; validation cannot establish that an improvement actually occurred.
-SHA-256 detects changed meaning but is not a signature: authorized commenters can
-forge payloads and recompute checksums.
+offline schema resolution reject malformed records. Each comment's Hermes author and
+creation time record who stored the record and when. Caller observation time,
+artifact, environment and evidence remain claims; validation cannot establish that
+an improvement actually occurred. SHA-256 detects changed meaning but is not a
+signature: anyone allowed to comment can forge payloads and recompute checksums.
 
 Use concise reviewed summaries and safe HTTPS pointers, never raw logs, credentials,
-private host coordinates or personal data. Admission and native redaction are
-additional checks, not universal secret scrubbing. The plugin never fetches
-pointers, reads evidence files or executes comment text.
+private host coordinates or personal data. The
+[text checks](record-protocol.md#text-checks) and exact readback are additional
+filters, not universal secret scrubbing. The plugin never fetches pointers, reads
+evidence files or executes comment text.
 
 ## Writes, races and timing
 
-Read tools perform fresh native reads only. Writers admit input, read, append at
-most once, then read back exact stored bytes and reconstruct history. Failed initial
+Read tools perform fresh reads only. Writers check input, read, append at most
+once, then read back exact stored bytes and reconstruct history. Failed initial
 reads write nothing. Exceptions, changed/missing readback or conflicting histories
 after an append return `write_unverified` with `may_have_persisted: true`: no rollback
 or automatic retry is promised. Inspect history before an explicit stable-ID retry.
 
 Read/append is not atomic uniqueness. Identical races may create multiple physical
-comments representing one logical record, preserving all native occurrences. Forks,
+comments representing one logical record, preserving all occurrences. Forks,
 cycles, missing predecessors and changed same-ID payloads suppress a latest winner.
 A later write can invalidate a previously honest snapshot. Timestamp, list position
 and lexical ID never resolve causality.
@@ -46,18 +48,15 @@ Timing is descriptive, not scheduling. Missing deployment/integration anchors st
 unknown; completion does not invent deployment time. Check returns suggestions only.
 The plugin installs no completion observer. Ordinary handler/read/write errors fail
 observationally; process exit, deadlock, hostile dependencies and runaway resources
-remain outside that guarantee. Production native calls have no proven cancellable
-hard timeout.
+remain outside that guarantee. Kanban calls have no proven cancellable hard timeout.
 
-## Tests and removal
+## Tests
 
-Production unit tests cover admission, readback, causality, timing and board fences.
-Focused real-Hermes tests cover registered calls, restarts, concurrent appends,
+Unit tests cover input checks, readback, causality, timing and board rules. Focused
+real-Hermes tests cover registered calls, restarts, concurrent appends,
 disabled/error paths and preservation of delivery history. Test-only read-only SQL
-compares full disposable history; lifecycle setup occurs through native tools.
-Docker bounds the test environment, not a later live plugin. No model provider,
-worker simulator or host Hermes installation is needed for these tests.
+compares full disposable history; lifecycle setup goes through Kanban tools.
 
-Disable/remove through native commands and verify a fresh session. Native comments
-and delivery history survive removal. Builds/tests do not authorize live enablement,
-profile changes, gateway restarts, pilot work or merging an unreviewed PR.
+The Docker limits apply only to the tests. An installed plugin runs without them.
+The Docker tests need no host Hermes installation, model provider or worker
+simulator. Removal is covered in [packaging](packaging.md#disable-or-remove).
