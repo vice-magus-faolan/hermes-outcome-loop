@@ -648,12 +648,15 @@ timeout --signal=TERM --kill-after=10s 300s docker run --rm --init --pull=never 
 
 The image builds the Hermes release set by `HERMES_REF` in
 [docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
-from Hermes's frozen lock, adds this repository's test requirements under
-Hermes's constraints, and imports Hermes from its source checkout. To test
-upstream main instead, rebuild before running the same container command:
+(default `v0.22.2`) from Hermes's frozen lock, adds this repository's test
+requirements under Hermes's constraints, and imports Hermes from its source
+checkout. To test another release from
+[compatibility](docs/packaging.md#compatibility), or upstream `main`, rebuild with
+that ref before running the same container command, then check the built commit:
 
 ```sh
-docker build --build-arg HERMES_REF=main -t outcome-loop-test -f docker/Dockerfile .
+docker build --build-arg HERMES_REF=v1.0.7 -t outcome-loop-test -f docker/Dockerfile .
+docker run --rm --pull=never --network=none --entrypoint git outcome-loop-test -C /opt/hermes rev-parse HEAD
 ```
 
 Outside Docker, use a Python 3.14 interpreter with Hermes's dependencies

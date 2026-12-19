@@ -17,18 +17,35 @@ migration.
 
 ## Compatibility
 
-Tested on Linux with Python 3.14 against the official Hermes release set by
-`HERMES_REF` in
-[docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
-(currently `v0.22.2`).
-CI tests that release on every pull request and push to `main`, and tests both that
-release and upstream Hermes `main` every Monday and on manual dispatch. Test logs
-report the exact Hermes revision. Other operating systems are untested.
+Tested on Linux with Python 3.14 against these official Hermes releases, each
+pinned to its exact commit:
+
+| Release | Commit |
+| --- | --- |
+| `v0.22.2` | `d923a5eb487a17c0a68801bba9ef0f56c81040a8` |
+| `v0.23.6` | `a6d60eda2aa6d0bf59189a79647ca8e35600a141` |
+| `v1.0.7` | `364f6582025d4c9c85690e1030924699f175b02d` |
+
+Only these releases are tested; versions between or after them are not. CI runs the
+full test suite against every listed release on each pull request, push to `main`,
+Monday schedule and manual dispatch, and fails if the built Hermes commit differs
+from the one listed. The required `repository-verify` check passes only when every
+release passes. Upstream Hermes `main` is also tested every Monday and on manual
+dispatch, as an early warning rather than a supported target. Test logs report the
+exact Hermes revision. Other operating systems are untested.
 
 The tests load the plugin from source into a disposable profile. They don't run
 `hermes plugins install`, the dependency consent step or a live session, and they
 don't promise that install, enable or remove work offline; preparing dependencies
 may need the network.
+
+The options that the README and this page pass to `plugins install`, `enable`,
+`list`, `doctor`, `disable` and `remove` exist in all three releases. Those
+commands were also run once by hand on `v1.0.7` in a disposable profile. On that
+release, `install` failed with a download error without network access, because it
+prepares the plugin's Python environment, and `plugins list --user --json` also
+listed the official plugins Hermes adds to a new profile; look for the
+`hermes-outcome-loop` entry.
 
 ## Disable or remove
 
