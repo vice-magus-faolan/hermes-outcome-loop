@@ -3,5 +3,6 @@
 !docker/
 !docker/Dockerfile
 !docker/debian.sources
+!docker/fetch-hermes.sh
 !requirements.txt
 !requirements-test.txt

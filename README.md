@@ -650,14 +650,24 @@ The image builds the Hermes release set by `HERMES_REF` in
 [docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
 (default `v0.22.2`) from Hermes's frozen lock, adds this repository's test
 requirements under Hermes's constraints, and imports Hermes from its source
-checkout. To test another release from
-[compatibility](docs/packaging.md#compatibility), or upstream `main`, rebuild with
-that ref before running the same container command, then check the built commit:
+checkout. `HERMES_COMMIT` (default `v0.22.2`'s commit) is the full commit that
+ref must resolve to. The build stops before running any Hermes code if the
+fetched ref resolves to a different commit or `HERMES_COMMIT` isn't a full
+40-character SHA. To test another release from
+[compatibility](docs/packaging.md#compatibility), rebuild with that release and
+its listed commit before running the same container command, then check the
+built commit:
 
 ```sh
-docker build --build-arg HERMES_REF=v1.0.7 -t outcome-loop-test -f docker/Dockerfile .
+docker build --build-arg HERMES_REF=v1.0.7 \
+  --build-arg HERMES_COMMIT=364f6582025d4c9c85690e1030924699f175b02d \
+  -t outcome-loop-test -f docker/Dockerfile .
 docker run --rm --pull=never --network=none --entrypoint git outcome-loop-test -C /opt/hermes rev-parse HEAD
 ```
+
+For upstream `main`, use `HERMES_REF=main` and the commit you reviewed, for
+example the one `git ls-remote https://github.com/NousResearch/hermes-agent.git refs/heads/main`
+reports. The build fails if `main` moves before it is fetched.
 
 Outside Docker, use a Python 3.14 interpreter with Hermes's dependencies
 installed. Set `HERMES_TEST_SOURCE` to a Git checkout of hermes-agent, and

@@ -31,6 +31,8 @@ def require_production_gates(identifiers: set[str]) -> None:
         "test_native.NativeSafetyTests.test_fixture_environment_discards_live_worker_credentials",
         "test_packaging.DistributionTests.test_directory_plugin_has_closed_reproducible_distribution",
         "test_packaging.DistributionTests.test_incomplete_symlink_and_existing_output_fail_closed",
+        "test_hermes_pin.HermesPinTests.test_fetch_refuses_wrong_missing_or_short_commit_before_checkout",
+        "test_hermes_pin.HermesPinTests.test_image_checks_the_pin_before_hermes_code_and_matches_ci",
     }
     for boundary, gates in {**mapping, "native_and_distribution": sorted(required)}.items():
         if not gates or not set(gates) <= identifiers:

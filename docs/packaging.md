@@ -28,10 +28,13 @@ pinned to its exact commit:
 
 Only these releases are tested; versions between or after them are not. CI runs the
 full test suite against every listed release on each pull request, push to `main`,
-Monday schedule and manual dispatch, and fails if the built Hermes commit differs
-from the one listed. The required `repository-verify` check passes only when every
-release passes. Upstream Hermes `main` is also tested every Monday and on manual
-dispatch, as an early warning rather than a supported target. Test logs report the
+Monday schedule and manual dispatch. Each build checks that the release resolves to
+the listed commit before running any Hermes code, stops if it doesn't, and checks
+the built commit again afterwards. CI also confirms that a release paired with the
+wrong commit is refused at that point. The required `repository-verify` check
+passes only when every release and that mismatch check pass. Upstream Hermes `main`
+is also tested every Monday and on manual dispatch, at the commit `main` points to
+when the run starts, as an early warning rather than a supported target. Test logs report the
 exact Hermes revision. Other operating systems are untested.
 
 The tests load the plugin from source into a disposable profile. They don't run
