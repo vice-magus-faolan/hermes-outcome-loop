@@ -34,11 +34,18 @@ hermes -p PROFILE plugins doctor hermes-outcome-loop --ci
 ```
 
 `list` should show `"status": "enabled"` and `doctor` should report
-`registrations: 4 tool(s), 0 hook(s)`. Hermes installs the two Python
-dependencies declared in `plugin.yaml` (`jsonschema` and `referencing`) during
-install and enable. If it asks for dependency consent, review the list before
-answering. Don't use `--force` to silence warnings, and don't add the plugin to
-`plugins.enabled` by hand to skip the install checks.
+`registrations: 4 tool(s), 0 hook(s)`.
+
+Keep a note of the full SHA you installed. `list` shows only its first eight
+characters (`"source": "git pinned@1a2b3c4d"`), `--ref` refuses a short SHA, and
+you need the full one to install the same commit again; see
+[find the installed commit](docs/packaging.md#find-the-installed-commit).
+
+Hermes installs the two Python dependencies declared in `plugin.yaml`
+(`jsonschema` and `referencing`) during install and enable. If it asks for
+dependency consent, review the list before answering. Don't use `--force` to
+silence warnings, and don't add the plugin to `plugins.enabled` by hand to skip
+the install checks.
 
 **Tool selection.** Once the plugin is enabled, the `outcome` toolset is on by
 default, even if you saved a tool selection with `hermes tools` earlier. Check it
@@ -532,11 +539,28 @@ and a later `confirmed` one can record recovery. History is never rewritten.
 
 ### Retries
 
-If a call times out or you aren't sure it worked, send exactly the same arguments
-again. An identical record that is already stored returns
-`"acknowledgment": "identical_retry"` and writes nothing. Never change the
-`record_id`, `predecessor` or `observed_at` of a retry; a changed payload with the
-same `record_id` fails with `conflict`.
+If a write times out, returns `write_unverified` or you aren't sure it worked,
+don't resend it straight away. Run `outcome_show` first. If `diagnostics` isn't
+empty, act on them; a resend would only fail with `invalid_history`. Finding your
+`record_id` in a valid history isn't enough on its own: another writer could have
+stored a different payload under that ID. Either compare every field of the stored
+record with what you sent (if its `omitted_fields` isn't empty, the reply can't show
+everything, so resend instead), or resend exactly the same arguments once. The reply
+tells you which case you are in:
+
+| Reply | Meaning |
+| --- | --- |
+| `"acknowledgment": "identical_retry"` | Your payload is already stored. Nothing new was written. |
+| `"acknowledgment": "verified"` | Your payload wasn't stored. It has now been written and read back. |
+| `"error": "conflict"` | A different payload holds that `record_id` (or, for a contract, the task already has a different contract). Yours wasn't written. Look at the stored record before you decide anything. |
+| Any other error | The resend wrote nothing. See the [error code table](docs/record-protocol.md#error-codes). |
+
+Never change the `record_id`, `predecessor` or `observed_at` of a retry. Changing
+any of them makes it a different payload, which fails with `conflict` if the ID is
+already stored. If the original call was still in flight, it may still land after
+your resend. The task then has two identical comments. They count as one record,
+and `provenance.occurrence_count` shows both. Don't resend in a loop. If the resend
+also returns `write_unverified`, start again from `outcome_show`.
 
 ## Text rules that commonly reject input
 
@@ -577,9 +601,10 @@ A failed call returns, for example:
 - `may_have_persisted: false` means nothing was written. Fix the input and call
   again.
 - `error: "write_unverified"` with `may_have_persisted: true` means the comment may
-  have been stored but couldn't be verified. Call `outcome_show` first. If the
-  record is there and `diagnostics` is empty, you're done. Otherwise follow the
-  diagnostics before sending the identical payload again.
+  have been stored but couldn't be verified. Seeing the `record_id` in
+  `outcome_show` doesn't prove your payload was stored. Follow
+  [retries](#retries): inspect first, then compare the stored payload or resend it
+  unchanged once.
 - `error: "invalid_history"` on a write means the record would leave the history
   invalid, or the history already is. Typical causes are evidence that doesn't
   match the criteria or the result rules, a missing artifact or a missing
@@ -622,10 +647,10 @@ timeout --signal=TERM --kill-after=10s 300s docker run --rm --init --pull=never 
 ```
 
 The image builds the Hermes release set by `HERMES_REF` in
-[docker/Dockerfile](docker/Dockerfile) from Hermes's frozen lock, adds this
-repository's test requirements under Hermes's constraints, and imports Hermes from
-its source checkout. To test upstream main instead, rebuild before running the same
-container command:
+[docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
+from Hermes's frozen lock, adds this repository's test requirements under
+Hermes's constraints, and imports Hermes from its source checkout. To test
+upstream main instead, rebuild before running the same container command:
 
 ```sh
 docker build --build-arg HERMES_REF=main -t outcome-loop-test -f docker/Dockerfile .
@@ -652,7 +677,8 @@ reproducible archive (standard library only; use a new output directory each tim
 Tests, Docker files and development dependencies are not included. The archive is
 for inspection and transport: `hermes plugins install` takes a Git URL,
 `owner/repo` or a catalog name, not an archive, so install from Git as shown
-above. Contributor rules are in [AGENTS.md](AGENTS.md).
+above. Contributor rules are in
+[AGENTS.md](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/AGENTS.md).
 
 ## Security
 

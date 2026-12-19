@@ -271,8 +271,10 @@ accepted.
 ### Board rules
 
 If `HERMES_KANBAN_TASK`, `HERMES_KANBAN_RUN_ID` or `HERMES_KANBAN_DB` is set, the
-tool requires `HERMES_KANBAN_BOARD` and rejects a different `board` argument with
-`board_fence`; `board` may then be omitted, and `HERMES_KANBAN_BOARD` is used.
+tool is in a worker and requires `HERMES_KANBAN_BOARD`. If that variable is unset
+or empty, every call returns `board_fence`, whatever `board` is; only fixing the
+worker's environment helps. If it is set, a different `board` argument returns
+`board_fence`; `board` may be omitted, and `HERMES_KANBAN_BOARD` is used.
 Outside a worker, `board` is required (`board_required`). These checks run before
 any Kanban call. Never translate paths, change environment pins, open a database or
 fall back to another board. Pass the resolved board explicitly on every Kanban call,
@@ -297,9 +299,13 @@ reply is not proof of stored content; logical-ID matches alone are insufficient.
 Changed redacted payloads, malformed/missing readback, fork/conflict, tool exception
 or timeout after an attempted write yield `write_unverified` with safe diagnostics
 and `may_have_persisted: true`. Never claim rollback, try an unsafe fallback, or
-automatically repeat an uncertain append. A fresh show can diagnose stored damage;
-a later explicit retry with the same complete payload is deduplicated if history is
-valid. Failures during the first read or input checks write nothing and report
+automatically repeat an uncertain append. A fresh show can diagnose stored damage,
+but a matching logical ID in a valid history doesn't prove the caller's payload was
+stored: another writer may hold that ID with a different payload. Compare the
+complete stored payload, or make one explicit retry with the same complete payload
+and ID: it returns `identical_retry` if that payload is stored, `conflict` if a
+different payload holds the ID, or appends and verifies it if the ID is absent.
+Failures during the first read or input checks write nothing and report
 `may_have_persisted: false`. Kanban calls have no proven cancellable hard timeout:
 never start detached retries or background write threads to simulate one.
 
@@ -340,7 +346,7 @@ causes. Every code below except `write_unverified` means nothing was written.
 | --- | --- | --- |
 | `invalid_arguments` | Arguments aren't an object, or include a name other than `board`, `task_id` and the tool's `contract`, `observation` or `anchors`. | Remove the extra argument, for example an `author` field. |
 | `board_required` | `board` is missing outside a worker, or isn't a slug (lowercase letters, digits, `_` and `-`, up to 64 characters). | Pass the board slug. |
-| `board_fence` | In a Kanban worker, `HERMES_KANBAN_BOARD` is unset or differs from `board`. | Omit `board` or pass the worker's own board. A worker can't use another board. |
+| `board_fence` | In a Kanban worker, `HERMES_KANBAN_BOARD` is unset, or it is set and differs from `board`. | If it is unset, fix the worker's environment before retrying; no `board` value helps. If it differs, omit `board` or pass the worker's own board. A worker can't use another board. |
 | `task_required` | `task_id` is missing or isn't a task ID (letters, digits, `_ . : -`, up to 128 characters). | Pass the task ID. |
 | `invalid_anchors` | `anchors` isn't an object, or has a key other than `integration`, `deployment` or `first_workflow`. | Use only those keys. |
 | `invalid_timestamp` | An anchor value isn't a valid UTC time such as `2026-12-18T21:00:00Z`. | Fix the time. |
@@ -357,13 +363,13 @@ causes. Every code below except `write_unverified` means nothing was written.
 | `malformed_native_response` | Hermes returned a task reply in an unexpected shape. | Check the Hermes version against [compatibility](packaging.md#compatibility). |
 | `unfinished_task` | `outcome_observe` was called while the task isn't `done`. | Finish the task through Kanban first. |
 | `invalid_history` | The stored history has diagnostics, or the new record would add one: evidence that doesn't cover every criterion, a result whose rule isn't met, a missing required artifact or baseline, or an invalid regression. | Run `outcome_show`. Fix the payload if it is the cause. Existing damage blocks writes; there is no repair tool, so investigate the listed diagnostics. |
-| `history_limit` | The new record would take the thread past 1,024 comments or 2,097,152 bytes of comment text. (A thread already past the limit returns `invalid_history`, and `outcome_show` lists `history_limit`.) | No further outcome records fit on this task. |
-| `completion_history_unavailable` | The task is `done`, but Hermes reports no completed run to anchor the completion time. | Check that the task was completed through Kanban. |
-| `conflict` | The `record_id` is stored with a different payload, or the task already has a different contract. | Resend the original payload unchanged, or use a new `record_id` for a genuinely new observation. Contracts can't be replaced. |
+| `history_limit` | The new record would take the thread past 1,024 comments or 2,097,152 bytes of comment text. Every comment on the task counts. The record isn't written. (A thread already past the limit returns `invalid_history`, and `outcome_show` lists `history_limit`.) | If the task already has 1,024 comments, no further outcome record fits. Otherwise the record is too large for the remaining byte budget: a shorter record may fit, so shorten its text and send it again. |
+| `completion_history_unavailable` | On a write, the runs in Hermes's task reply are missing or malformed, whatever the task's status: `outcome_define` on a task that isn't `done` can return it too. Or the task is `done` but Hermes reports no completed run to anchor its completion time. | Inspect the task's runs as well as its status with `hermes kanban --board BOARD show TASK_ID`. Missing or malformed runs point to the Hermes reply; check the version against [compatibility](packaging.md#compatibility). A `done` task with no completed run should be completed through Kanban. |
+| `conflict` | The `record_id` is stored with a different payload, or the task already has a different contract. Your payload wasn't written. | Run `outcome_show` and compare the stored record with yours. If you changed a retry by mistake, resend the original payload unchanged. Use a new `record_id` only for a genuinely new observation. Contracts can't be replaced. |
 | `unknown_contract` | The task has no contract, or `contract_id` doesn't match it. | Define the contract first, or fix `contract_id`. |
 | `stale_predecessor` | `predecessor` isn't the current `latest`. | Run `outcome_show` and use its `latest`. |
 | `pre_delivery_observation` | `observed_at` is earlier than the task's completion time. | Record the time you actually observed the delivered result. |
-| `write_unverified` | A comment was attempted, but its readback didn't verify. `may_have_persisted` is `true`. `diagnostics` gives the causes, such as `readback_mismatch`, `lifecycle_changed`, `native_failure`, `operation_failure` or a history diagnostic. | Run `outcome_show` before anything else. If the record is there and the history is valid, you're done. Otherwise act on the diagnostics, then resend the identical payload if needed. Never change its `record_id`. |
+| `write_unverified` | A comment was attempted, but its readback didn't verify. `may_have_persisted` is `true`. `diagnostics` gives the causes, such as `readback_mismatch`, `lifecycle_changed`, `native_failure`, `operation_failure` or a history diagnostic. | Run `outcome_show` before anything else, and act on any diagnostics first. Finding the `record_id` in a valid history doesn't prove your payload was stored. Compare the complete stored payload, or resend the identical payload and ID once: `identical_retry` means it is stored, `verified` means it was absent and is now written, `conflict` means a different payload holds that ID. Never change its `record_id`, and don't resend in a loop. |
 | `operation_failure` | An unexpected error happened before any write. | Retry once. If it persists, report it with the Hermes version and plugin commit. |
 
 `unknown_tool` and `native_tool_forbidden` are internal guards that the four

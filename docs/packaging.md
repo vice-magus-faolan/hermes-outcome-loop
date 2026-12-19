@@ -18,7 +18,9 @@ migration.
 ## Compatibility
 
 Tested on Linux with Python 3.14 against the official Hermes release set by
-`HERMES_REF` in [docker/Dockerfile](../docker/Dockerfile) (currently `v0.22.2`).
+`HERMES_REF` in
+[docker/Dockerfile](https://github.com/vice-magus-faolan/hermes-outcome-loop/blob/main/docker/Dockerfile)
+(currently `v0.22.2`).
 CI tests that release on every pull request and push to `main`, and tests both that
 release and upstream Hermes `main` every Monday and on manual dispatch. Test logs
 report the exact Hermes revision. Other operating systems are untested.
@@ -30,7 +32,10 @@ may need the network.
 
 ## Disable or remove
 
-Use the same `-p PROFILE` you installed with:
+Use the same `-p PROFILE` you installed with. Before you remove the plugin, make
+sure you have the full commit SHA it was installed from; see
+[find the installed commit](#find-the-installed-commit). Removal deletes the
+record that holds it.
 
 ```sh
 hermes -p PROFILE plugins disable hermes-outcome-loop
@@ -47,12 +52,29 @@ Kanban comments, and Kanban stays the record. Don't delete board data to clean u
 
 If the plugin fails to load, run `hermes -p PROFILE plugins list` and
 `hermes -p PROFILE plugins doctor hermes-outcome-loop`, then disable it. Keep the
-error text and the installed commit (the `source` field in
-`plugins list --user --json`). To recover, remove the plugin and install a complete
-reviewed commit again with the install commands in the README, and don't patch
-Hermes. Removing files doesn't unload code that's already running, so start a new
-session.
+error text and the full installed commit SHA. To recover, remove the plugin and
+install a complete reviewed commit again with the install commands in the README,
+and don't patch Hermes. Removing files doesn't unload code that's already running,
+so start a new session.
 
 A missing schema, missing dependency or failed registration is a loading error,
 not an outcome assessment. See [the threat model](threat-model.md) for what the
 plugin can and can't do once loaded.
+
+### Find the installed commit
+
+`plugins list --user --json` shows only the first eight characters of the commit
+in `source` (`"git pinned@1a2b3c4d"`), and `plugins install --ref` refuses a short
+SHA. Use the full SHA you noted at install. To confirm it, or to find it for an
+existing install, read the profile's install record before you remove anything:
+
+1. `hermes profile show PROFILE` prints the profile's `Path`.
+2. Open `PATH/plugins/.install-metadata.json` (read it; don't edit it). The
+   `hermes-outcome-loop` entry has `"pinned": true` and the full SHA in
+   `"revision"`.
+3. Check that its first eight characters match `source` in
+   `plugins list --user --json`.
+
+If the plugin is already removed and you didn't keep the full SHA, don't try to
+work it out from the eight characters. Review and choose a full commit SHA again, as
+for a first install.
