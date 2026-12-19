@@ -553,14 +553,14 @@ tells you which case you are in:
 | `"acknowledgment": "identical_retry"` | Your payload is already stored. Nothing new was written. |
 | `"acknowledgment": "verified"` | Your payload wasn't stored. It has now been written and read back. |
 | `"error": "conflict"` | A different payload holds that `record_id` (or, for a contract, the task already has a different contract). Yours wasn't written. Look at the stored record before you decide anything. |
-| Any other error | The resend wrote nothing. See the [error code table](docs/record-protocol.md#error-codes). |
+| `"error": "write_unverified"` | The resend may have been stored too (`may_have_persisted` is `true`). Don't treat it as a failure and don't resend again. Run `outcome_show`, act on any diagnostics, and look at the stored record. If that doesn't settle it, read the task's comments with `hermes kanban --board BOARD show TASK_ID`. |
+| Any other error | `may_have_persisted` is `false`: the resend wrote nothing. See the [error code table](docs/record-protocol.md#error-codes). |
 
 Never change the `record_id`, `predecessor` or `observed_at` of a retry. Changing
 any of them makes it a different payload, which fails with `conflict` if the ID is
 already stored. If the original call was still in flight, it may still land after
 your resend. The task then has two identical comments. They count as one record,
-and `provenance.occurrence_count` shows both. Don't resend in a loop. If the resend
-also returns `write_unverified`, start again from `outcome_show`.
+and `provenance.occurrence_count` shows both. Don't resend in a loop.
 
 ## Text rules that commonly reject input
 
