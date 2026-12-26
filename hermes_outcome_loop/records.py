@@ -18,7 +18,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.exceptions import NoSuchResource
 
-MARKER = "[hermes-outcome:v1]\n"
+RESERVED_PREFIX = "[hermes-outcome:"  # Any version, including malformed or unsupported.
+MARKER = RESERVED_PREFIX + "v1]\n"
 MAX_RECORD_BYTES = 16384
 MAX_COMMENTS = 1024
 MAX_HISTORY_BYTES = 2097152

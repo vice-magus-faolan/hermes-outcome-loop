@@ -618,6 +618,9 @@ Every error code, its cause and what to do next are listed in the
 - Hermes Kanban stays in charge of tasks. The plugin only reads a task and adds
   comments to it ([threat model](docs/threat-model.md)). An unconfirmed outcome
   never reopens or changes a delivered task.
+- Ordinary comments on the task aren't outcome records, and it doesn't matter if
+  Hermes reports no author or time for them. They still need readable text and count
+  toward the [thread limits](docs/record-protocol.md#read-diagnostics-and-state-precedence).
 - There is no scheduler, dashboard, automatic follow-up work or evidence fetching.
   Timing is descriptive: the plugin reports when an observation is due but never
   runs one.
