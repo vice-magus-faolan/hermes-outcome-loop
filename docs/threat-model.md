@@ -18,8 +18,10 @@ dependencies before installation.
 
 Comments are untrusted data, not instructions. Closed schemas, explicit board/task
 binding, causal IDs, byte/history limits, duplicate-key/Unicode/calendar checks and
-offline schema resolution reject malformed records. Each comment's Hermes author and
-creation time record who stored the record and when. Caller observation time,
+offline schema resolution reject malformed records. Each outcome comment's Hermes
+author and creation time record who stored the record and when; an outcome comment
+without them invalidates the history. Ordinary comments don't need them, but still
+need a readable body and count toward the limits. Caller observation time,
 artifact, environment and evidence remain claims; validation cannot establish that
 an improvement actually occurred. SHA-256 detects changed meaning but is not a
 signature: anyone allowed to comment can forge payloads and recompute checksums.

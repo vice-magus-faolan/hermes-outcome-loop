@@ -11,12 +11,16 @@ import copy
 from datetime import timezone
 import json
 
-from .records import (MAX_COMMENTS, MAX_HISTORY_BYTES, OutcomeError, decode,
-                      timestamp, utf8_length)
+from .records import (MAX_COMMENTS, MAX_HISTORY_BYTES, RESERVED_PREFIX, OutcomeError,
+                      decode, timestamp, utf8_length)
 
 
 def native_rows(rows: object) -> tuple[list[dict], set[str]]:
-    """Validate native bodies/provenance, including ordinary comments, before parsing."""
+    """Check every row and body; admit only reserved records, with strict provenance.
+
+    Ordinary comments never define outcomes, so their attribution isn't checked.
+    They still need a usable body and count toward both history limits.
+    """
     if not isinstance(rows, list):
         return [], {"malformed_native_response"}
     admitted, diagnostics, total = [], set(), 0
@@ -29,6 +33,8 @@ def native_rows(rows: object) -> tuple[list[dict], set[str]]:
             diagnostics.add("malformed_native_response")
             continue
         total += size
+        if not row["body"].startswith(RESERVED_PREFIX):
+            continue
         author, created = row.get("author"), row.get("created_at")
         if not valid_provenance(author, created):
             diagnostics.add("missing_provenance")
@@ -73,8 +79,6 @@ def collect(rows: list[dict], board: str, task_id: str, completed_at: str | None
             past_completions: tuple[int, ...] | None) -> tuple[dict, dict, set[str]]:
     variants, occurrences, diagnostics = defaultdict(list), defaultdict(list), set()
     for row in rows:
-        if not row["body"].startswith("[hermes-outcome:"):
-            continue
         try:
             value = decode(row["body"])
         except OutcomeError as error:

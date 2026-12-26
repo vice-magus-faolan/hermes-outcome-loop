@@ -67,6 +67,34 @@ def recompletion_case(api):
     return {"native_recompletion_recovery_preserves_history": True}
 
 
+def attribution_case(api):
+    """Registered calls over real comments; only the reply's attribution is removed."""
+    task = api.create()
+    api.native("kanban_comment", task_id=task, board="outcome-test", body="Ordinary note before the contract")
+    api.call("native_test_control", {"mode": "unattributed_ordinary"})
+    contract = api.payload("contract", task)
+    require(api.outcome("outcome_define", task, contract).get("acknowledgment") == "verified",
+            "unattributed ordinary comment blocked definition")
+    api.complete(task)
+    api.native("kanban_comment", task_id=task, board="outcome-test", body="Ordinary note after delivery")
+    baseline = snapshot(api.base, task)
+    confirmed = api.payload("confirmed", task)
+    require(api.outcome("outcome_observe", task, confirmed).get("acknowledgment") == "verified",
+            "unattributed ordinary comment blocked observation")
+    view = api.outcome("outcome_show", task)["view"]
+    require(view["state"] == "confirmed" and view["diagnostics"] == [] and view["occurrence_count"] == 2,
+            "unattributed ordinary comment changed the outcome")
+    api.call("native_test_control", {"mode": "unattributed_records"})
+    view = api.outcome("outcome_show", task)["view"]
+    require(view["state"] == "invalid_history" and view["diagnostics"] == ["missing_provenance"]
+            and view["latest"] is None, "unattributed outcome record accepted")
+    require(api.outcome("outcome_observe", task, confirmed).get("error") == "invalid_history",
+            "unattributed outcome record did not block a write")
+    api.call("native_test_control", {"mode": "normal"})
+    require(preserved(baseline, snapshot(api.base, task), 1), "attribution case changed native history")
+    return {"ordinary_attribution_optional_records_strict": True}
+
+
 def failure_cases(api):
     disabled = api.create()
     require(api.reopen(disabled, "disabled", "outcome-test-disabled", enabled=False)["completed"], "disabled path failed")
