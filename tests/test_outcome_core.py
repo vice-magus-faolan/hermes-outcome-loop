@@ -139,9 +139,11 @@ class ReconstructionTests(unittest.TestCase):
             for prefix in ([], good):
                 for permutation in itertools.permutations(prefix + case["rows"]):
                     view = history.reconstruct(list(permutation), "done", "sample-board", "sample-root")
-                    self.assertEqual(view["diagnostics"], case["diagnostics"])
-                    self.assertEqual(view["state"], "invalid_history")
-                    self.assertCountEqual([row for rows in view["occurrences"].values() for row in rows], prefix)
+                    valid = "awaiting_observation" if prefix else "untracked"
+                    with self.subTest(case=case["name"], contract=bool(prefix)):
+                        self.assertEqual(view["diagnostics"], case["diagnostics"])
+                        self.assertEqual(view["state"], "invalid_history" if case["diagnostics"] else valid)
+                        self.assertCountEqual([row for rows in view["occurrences"].values() for row in rows], prefix)
         for rows in (None, {}, "not a list"):
             self.assertEqual(history.reconstruct(rows, "done", "sample-board", "sample-root")["diagnostics"],
                              ["malformed_native_response"])
@@ -151,6 +153,33 @@ class ReconstructionTests(unittest.TestCase):
             self.assertIn("history_limit", view["diagnostics"])
             self.assertEqual(view["occurrences"], {})
         self.assertEqual(history.reconstruct([ordinary] * 1024, "done", "sample-board", "sample-root")["state"], "untracked")
+
+    def test_valid_records_require_provenance_beside_unattributed_ordinary_comments(self):
+        golden = load("golden.json")
+        good = [source(golden["contract"]), source(golden["confirmed"]), {"body": "ordinary"}]
+        for permutation in itertools.permutations(good):
+            view = history.reconstruct(list(permutation), "done", "sample-board", "sample-root")
+            self.assertEqual((view["state"], view["diagnostics"]), ("confirmed", []))
+        body = records.encode(golden["confirmed"])
+        for changes in ({}, {"author": "profile-a"}, {"created_at": 1}, {"author": "  ", "created_at": 1},
+                        {"author": None, "created_at": 1}, {"author": "profile-\ud800", "created_at": 1},
+                        {"author": "profile-a", "created_at": "1"}, {"author": "profile-a", "created_at": True},
+                        {"author": "profile-a", "created_at": -1}):
+            with self.subTest(changes=changes):
+                view = history.reconstruct([*good, dict(changes, body=body)], "done", "sample-board", "sample-root")
+                self.assertEqual((view["state"], view["diagnostics"]), ("invalid_history", ["missing_provenance"]))
+                self.assertIsNone(view["latest"])
+
+    def test_unattributed_ordinary_comments_count_toward_both_limits(self):
+        contract = source(load("golden.json")["contract"])
+        room = 2097152 - len(contract["body"].encode("utf-8"))
+        for filler, extra in (([{"body": "ordinary"}] * 1023, {"body": ""}),
+                              ([{"body": "é" * (room // 2) + "x" * (room % 2)}], {"body": "x"})):
+            view = history.reconstruct([contract, *filler], "done", "sample-board", "sample-root")
+            self.assertEqual((view["state"], view["diagnostics"]), ("awaiting_observation", []))
+            view = history.reconstruct([contract, *filler, extra], "done", "sample-board", "sample-root")
+            self.assertEqual((view["state"], view["diagnostics"]), ("invalid_history", ["history_limit"]))
+            self.assertEqual(view["occurrences"], {})
 
     def test_regression_recovery_and_immutable_inputs(self):
         golden = load("golden.json")

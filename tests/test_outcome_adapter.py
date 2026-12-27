@@ -269,11 +269,45 @@ class AdapterTests(unittest.TestCase):
     def test_history_bounds_include_proposed_append(self):
         row = {"body": "ordinary", "author": "native-profile", "created_at": 1}
         body_size = len(records.encode(load("golden.json")["contract"]).encode("utf-8"))
-        for rows in ([row] * 1024, [dict(row, body="x" * (2097152 - body_size + 1))]):
+        oversize = "x" * (2097152 - body_size + 1)
+        for rows in ([row] * 1024, [dict(row, body=oversize)], [{"body": "ordinary"}] * 1024, [{"body": oversize}]):
             native = Native(rows)
             reply = adapter(native).invoke("outcome_define", request("contract"))
             self.assertEqual(reply["error"], "history_limit")
             self.assertEqual([name for name, _ in native.calls], ["kanban_show"])
+
+    def test_unattributed_ordinary_comments_do_not_block_reads_or_writes(self):
+        ordinary = [{"body": "ordinary"}, {"body": "ordinary", "author": " ", "created_at": True}]
+        native = Native(copy.deepcopy(ordinary))
+        native.after = lambda n: n.state["comments"].append({"body": "concurrent ordinary comment"})
+        tools = adapter(native)
+        for name, params in (("outcome_define", request("contract")), ("outcome_observe", request("confirmed"))):
+            for acknowledgment in ("verified", "identical_retry"):
+                reply = tools.invoke(name, params)
+                self.assertTrue(reply["ok"], reply)
+                self.assertEqual(reply["acknowledgment"], acknowledgment)
+        for name in ("outcome_show", "outcome_check"):
+            view = tools.invoke(name, {"board": BOARD, "task_id": TASK})["view"]
+            self.assertEqual((view["state"], view["diagnostics"]), ("confirmed", []))
+            self.assertEqual((view["record_count"], view["occurrence_count"]), (2, 2))
+        self.assertEqual([name for name, _ in native.calls].count("kanban_comment"), 2)
+        self.assertEqual(native.state["comments"][:2], ordinary)
+
+    def test_unattributed_records_still_block_writes_and_fail_readback(self):
+        golden = load("golden.json")
+        for body in (records.encode(golden["confirmed"]), "[hermes-outcome:v1]\n{", "[hermes-outcome:v2]\n{}"):
+            rows = [source(golden["contract"]), {"body": "ordinary"}]
+            native = Native([*rows, {"body": body}])
+            reply = adapter(native).invoke("outcome_observe", request("confirmed"))
+            self.assertEqual(reply["error"], "invalid_history")
+            self.assertFalse(reply["may_have_persisted"])
+            self.assertEqual([name for name, _ in native.calls], ["kanban_show"])
+            native = Native(rows)
+            native.after = lambda n: n.state["comments"].append({"body": body})
+            reply = adapter(native).invoke("outcome_observe", request("confirmed"))
+            self.assertEqual((reply["error"], reply["diagnostics"]), ("write_unverified", ["missing_provenance"]))
+            self.assertTrue(reply["may_have_persisted"])
+            self.assertEqual([name for name, _ in native.calls].count("kanban_comment"), 1)
 
     def test_truthful_due_times_completion_and_anchor_validation(self):
         native = Native([source(load("golden.json")["contract"])])

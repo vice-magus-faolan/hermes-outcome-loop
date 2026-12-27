@@ -10,6 +10,15 @@ from pathlib import Path
 import time
 
 
+def without_attribution(result, records):
+    """Drop author and time from either the outcome records or the ordinary comments."""
+    reply = json.loads(result)
+    for row in reply["comments"]:
+        if row["body"].startswith("[hermes-outcome:") == records:
+            del row["author"], row["created_at"]
+    return json.dumps(reply)
+
+
 def register(ctx):
     from ._production_entry import register as production_register
 
@@ -22,6 +31,8 @@ def register(ctx):
         if mode == "read_error" and name == "kanban_show":
             raise RuntimeError("synthetic private dispatch error")
         result = original(name, arguments)
+        if mode in ("unattributed_ordinary", "unattributed_records") and name == "kanban_show":
+            return without_attribution(result, records=mode == "unattributed_records")
         if mode == "write_error" and name == "kanban_comment":
             raise TimeoutError("synthetic private uncertain write")
         if mode == "readback_error" and name == "kanban_comment":

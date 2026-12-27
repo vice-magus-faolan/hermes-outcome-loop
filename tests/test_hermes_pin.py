@@ -75,6 +75,8 @@ class HermesPinTests(unittest.TestCase):
         (commit,) = re.findall(r"^ARG HERMES_COMMIT=([0-9a-f]{40})$", dockerfile, re.M)
         workflow = (ROOT / ".github/workflows/verify.yml").read_text()
         self.assertIn(f"- ref: {ref}\n            commit: {commit}\n", workflow)
+        documented = re.findall(r"^\| `(v\S+)` \| `([0-9a-f]{40})` \|$", (ROOT / "docs/packaging.md").read_text(), re.M)
+        self.assertEqual(re.findall(r"^ +- ref: (\S+)\n +commit: ([0-9a-f]{40})$", workflow, re.M), documented)
         self.assertEqual(workflow.count('--build-arg HERMES_COMMIT="$HERMES_COMMIT"'), 2)
         self.assertIn("!docker/fetch-hermes.sh", (ROOT / ".dockerignore").read_text())
 

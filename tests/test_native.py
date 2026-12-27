@@ -44,6 +44,9 @@ class ProductionNativeTests(unittest.TestCase):
         for name in ("restart_profiles_identical", "parallel_same_id_retries_conflicts_forks"):
             self.assertTrue(self.report[name], name)
 
+    def test_ordinary_attribution_is_optional_and_record_attribution_is_strict(self):
+        self.assertTrue(self.report["ordinary_attribution_optional_records_strict"])
+
     def test_fail_observationally_and_admission_readback(self):
         for name in ("disabled_malformed_raised_isolation", "read_write_readback_failures",
                      "sensitive_size_stored_readback", "no_completion_hook_dependency"):

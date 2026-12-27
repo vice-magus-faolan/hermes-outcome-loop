@@ -27,6 +27,7 @@ def require_production_gates(identifiers: set[str]) -> None:
     required = {
         "test_native.ProductionNativeTests.test_results_retry_unfinished_and_full_native_history",
         "test_native.ProductionNativeTests.test_restart_profiles_and_actual_parallel_races",
+        "test_native.ProductionNativeTests.test_ordinary_attribution_is_optional_and_record_attribution_is_strict",
         "test_native.ProductionNativeTests.test_fail_observationally_and_admission_readback",
         "test_native.NativeSafetyTests.test_fixture_environment_discards_live_worker_credentials",
         "test_packaging.DistributionTests.test_directory_plugin_has_closed_reproducible_distribution",

@@ -94,8 +94,8 @@ ID is rejected even when the human-readable meaning seems equivalent.
 The schema has no author/created-by/observed-by field. Each stored comment keeps its
 Hermes author, creation time and actual body. Different profiles/times for
 identical retries remain separate attribution occurrences, not conflicts; never
-choose one authoritative caller profile. Missing comment provenance is a
-diagnostic, not permission to use a payload identity. Comment creation time is not
+choose one authoritative caller profile. Missing provenance on an outcome record is
+a diagnostic, not permission to use a payload identity. Comment creation time is not
 observation time and never decides precedence. Comment IDs are optional
 attribution only and cannot supply ordering. Do not fabricate IDs.
 
@@ -213,17 +213,19 @@ outcome task is unsupported, not silently upgraded.
 ordinary comments: the comments container must be a list, each row an object and
 each body a strictly UTF-8-encodable string. Unusable containers/rows/bodies are
 `malformed_native_response`, including lone surrogates; never throw an uncaught
-attribute/encoding exception or return clean untracked. For rows with usable bodies,
-author must be a nonblank UTF-8 string and `created_at` a nonnegative integer (not a
-boolean); missing/malformed attribution yields `missing_provenance`, even on
-unrelated comments. Rows failing either row check are not decoded or copied into
-occurrence views. Retain every occurrence of accepted parsed records, including
-conflicting variants/retries; rejected rows produce safe diagnostic labels only.
-Do not echo rejected bodies or credential-like text.
+attribute/encoding exception or return clean untracked. For every reserved body,
+including malformed and unsupported ones, author must be a nonblank UTF-8 string and
+`created_at` a nonnegative integer (not a boolean); missing/malformed attribution
+yields `missing_provenance`. Ordinary comments have no role in outcomes, so their
+attribution isn't checked: a comment without a usable author or time doesn't
+invalidate history or block writes. Rows failing either check are not decoded or
+copied into occurrence views. Retain every occurrence of accepted parsed records,
+including conflicting variants/retries; rejected rows produce safe diagnostic labels
+only. Do not echo rejected bodies or credential-like text.
 
 Limit each read to 1,024 comments and 2,097,152 total UTF-8 body bytes for
 reconstruction. Count all comments, including unrelated comments and retries, and
-count encodable bodies even when their provenance fails the row checks. An
+count encodable bodies even when their attribution is missing or malformed. An
 unencodable body cannot have a trusted byte count and independently invalidates
 history. `history_limit` prevents partial reconstruction and blocks writes. Kanban
 still loads the whole thread before this check: this is not an allocation sandbox,
@@ -234,8 +236,9 @@ Stable precedence (report all diagnostics discoverable under the row-check and
 all-variant rules above, not just a chosen winner; overflow prevents record
 reconstruction):
 
-1. Marked malformed/unsupported, conflicting/ambiguous, orphan, provenance, target,
-   evidence/regression or bounds errors => `invalid_history`, latest null.
+1. Unusable rows/bodies, marked malformed/unsupported, conflicting/ambiguous, orphan,
+   record provenance, target, evidence/regression or bounds errors =>
+   `invalid_history`, latest null.
 2. No outcome records AND no diagnostics => `untracked`, including empty threads.
 3. Sole valid contract + Kanban status not done + no observations => `planned`.
    Stored observations on a currently unfinished task => invalid history with

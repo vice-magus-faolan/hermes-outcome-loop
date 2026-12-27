@@ -25,6 +25,7 @@ pinned to its exact commit:
 | `v0.22.2` | `d923a5eb487a17c0a68801bba9ef0f56c81040a8` |
 | `v0.23.6` | `a6d60eda2aa6d0bf59189a79647ca8e35600a141` |
 | `v1.0.7` | `364f6582025d4c9c85690e1030924699f175b02d` |
+| `v1.1.1` | `4f19896848cf7d09d934ec99c12f1c2e6c7de6ec` |
 
 Only these releases are tested; versions between or after them are not. CI runs the
 full test suite against every listed release on each pull request, push to `main`,
@@ -43,12 +44,13 @@ don't promise that install, enable or remove work offline; preparing dependencie
 may need the network.
 
 The options that the README and this page pass to `plugins install`, `enable`,
-`list`, `doctor`, `disable` and `remove` exist in all three releases. Those
-commands were also run once by hand on `v1.0.7` in a disposable profile. On that
-release, `install` failed with a download error without network access, because it
-prepares the plugin's Python environment, and `plugins list --user --json` also
-listed the official plugins Hermes adds to a new profile; look for the
-`hermes-outcome-loop` entry.
+`list`, `doctor`, `disable` and `remove` exist in `v0.22.2`, `v0.23.6` and
+`v1.0.7`; they haven't been checked separately on `v1.1.1`. Those commands were
+also run once by hand on `v1.0.7` in a disposable profile. On that release,
+`install` failed with a download error without network access, because it prepares
+the plugin's Python environment, and `plugins list --user --json` also listed the
+official plugins Hermes adds to a new profile; look for the `hermes-outcome-loop`
+entry.
 
 ## Disable or remove
 
