@@ -24,6 +24,11 @@ INPUT_FIELDS = {
     "outcome_observe": {"board", "task_id", "observation"},
     "outcome_check": {"board", "task_id", "anchors"},
 }
+# Fixed text: it can't reveal rejected input or say which field failed.
+UNSAFE_POINTER_HINT = (
+    "Check every text field. In plain-text labels, put a space after the colon (Label: value). "
+    "Links must be plain https://host/path without user name, query, fragment or percent-encoding, "
+    "with a space before any text or punctuation that follows.")
 
 
 class NativeContext(Protocol):
@@ -235,8 +240,11 @@ def check_identity(record: dict, view: dict) -> None:
 
 
 def failure(code: str, may_have_persisted: bool = False, diagnostics: list[str] | None = None) -> dict:
-    return {"ok": False, "error": code, "may_have_persisted": may_have_persisted,
-            "diagnostics": diagnostics or [code]}
+    result = {"ok": False, "error": code, "may_have_persisted": may_have_persisted,
+              "diagnostics": diagnostics or [code]}
+    if code == "unsafe_pointer":
+        result["hint"] = UNSAFE_POINTER_HINT
+    return result
 
 
 class OutcomeAdapter:

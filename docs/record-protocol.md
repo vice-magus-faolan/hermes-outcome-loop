@@ -345,6 +345,11 @@ Failed calls return
 `diagnostics` repeats the code, except for `write_unverified`, where it lists the
 causes. Every code below except `write_unverified` means nothing was written.
 
+`unsafe_pointer` replies also have a `hint` string that says how to correct labels
+and links. It is fixed text: it never contains rejected input and doesn't identify
+the field that failed. Branch on `error`, not on the hint's wording. No other reply
+has a `hint`.
+
 | Code | Cause | What to do |
 | --- | --- | --- |
 | `invalid_arguments` | Arguments aren't an object, or include a name other than `board`, `task_id` and the tool's `contract`, `observation` or `anchors`. | Remove the extra argument, for example an `author` field. |
@@ -359,7 +364,7 @@ causes. Every code below except `write_unverified` means nothing was written.
 | `nesting_limit` | The payload is nested deeper than 12 levels. | Remove the extra nesting; the schema needs far less. |
 | `control_character` | A string contains a control character, such as a newline or tab. | Keep each string on one line. |
 | `sensitive_input` | A string matches a credential pattern in [text checks](#text-checks). | Reword it, for example `no access key needed` instead of `token: none needed`. |
-| `unsafe_pointer` | A string contains a link candidate that isn't a plain HTTPS link; see [text checks](#text-checks). | Use `https://host/path` without query or fragment, put a space after links, and write `Label: value` with a space. |
+| `unsafe_pointer` | A string contains a link candidate that isn't a plain HTTPS link; see [text checks](#text-checks). | Use `https://host/path` without query or fragment, put a space after links, and write `Label: value` with a space. The reply's `hint` summarizes this; check every string. |
 | `target_mismatch` | The payload's `board` or `task_id` differs from the arguments, or Hermes returned a different task. | Use the same board and task in both places. |
 | `record_limit` | The stored comment would exceed 16,384 UTF-8 bytes. | Shorten text; link to details instead. |
 | `native_failure` | Hermes couldn't read the task: unknown board or task, or another Kanban error. | Check with `hermes kanban --board BOARD show TASK_ID`. |
