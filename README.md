@@ -600,6 +600,15 @@ A failed call returns, for example:
 
 - `may_have_persisted: false` means nothing was written. Fix the input and call
   again.
+- `error: "unsafe_pointer"` is the only error that also returns a `hint`:
+
+  ```json
+  {"ok": false, "error": "unsafe_pointer", "may_have_persisted": false, "diagnostics": ["unsafe_pointer"], "hint": "Check every text field. In plain-text labels, put a space after the colon (Label: value). Links must be plain https://host/path without user name, query, fragment or percent-encoding, with a space before any text or punctuation that follows."}
+  ```
+
+  The hint is always the same text. It doesn't repeat your input or say which
+  field failed, so check all of them against the
+  [text rules](#text-rules-that-commonly-reject-input).
 - `error: "write_unverified"` with `may_have_persisted: true` means the comment may
   have been stored but couldn't be verified. Seeing the `record_id` in
   `outcome_show` doesn't prove your payload was stored. Follow

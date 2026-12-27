@@ -124,6 +124,10 @@ def failure_cases(api):
     payload["notes"] = "password: synthetic-only-not-a-secret"
     refused = api.outcome("outcome_define", sensitive, payload)
     require(refused["error"] == "sensitive_input", "sensitive evidence admitted")
+    payload["notes"] = "Synthetic:label"
+    refused = api.outcome("outcome_define", sensitive, payload)
+    require(refused["error"] == "unsafe_pointer" and "Label: value" in refused.get("hint", "")
+            and "Synthetic" not in json.dumps(refused), "unsafe pointer reply lost its hint or echoed input")
     payload["notes"] = "x" * 65536
     require(not api.outcome("outcome_define", sensitive, payload)["ok"], "oversize admitted")
     require(preserved(baseline, snapshot(api.base, sensitive), 0), "admission rejection wrote native records")

@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from hermes_outcome_loop import register, history, records
+from hermes_outcome_loop.adapter import UNSAFE_POINTER_HINT
 from test_outcome_adapter import Native, request, BOARD, TASK
 from test_outcome_core import case_rows, load, source
 
@@ -69,6 +70,73 @@ class PublicResultTests(unittest.TestCase):
         self.assertEqual(retry["record_id"], old["record_id"])
         self.assertEqual(retry["view"]["latest"], new["observation"]["record_id"])
         self.assertEqual(len(native.state["comments"]), 98)
+
+    def test_unsafe_pointer_hint_is_fixed_private_and_correctable(self):
+        expected = {"ok": False, "error": "unsafe_pointer", "may_have_persisted": False,
+                    "diagnostics": ["unsafe_pointer"], "hint": UNSAFE_POINTER_HINT}
+        records.admit_text(UNSAFE_POINTER_HINT)  # The advice follows its own rules.
+        readme = (records.SCHEMA_ROOT.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn(json.dumps(expected), readme)
+        link = "https://private.invalid/run"
+        corrections = [("Zebra:confirmed", "Zebra: confirmed"), (link + "?id=zebra", link), (link + "#zebra", link),
+                       (f"See {link}, then rerun", f"See {link} , then rerun"),
+                       ("https://zebra@private.invalid/run", link), (link + "/zebra%20one", link + "/zebra-one"),
+                       ("http://private.invalid/run", link)]
+        for tool, base, field in (("outcome_define", "contract", "notes"), ("outcome_observe", "confirmed", "summary")):
+            for rejected, corrected in corrections:
+                with self.subTest(tool=tool, rejected=rejected):
+                    native = Native([] if base == "contract" else [source(load("golden.json")["contract"])])
+                    tools = self.handlers(native)
+                    before = copy.deepcopy(native.state)
+                    # Exact equality with fixed text also proves that no input is echoed.
+                    self.assertEqual(self.call(tools, tool, request(base, **{field: rejected})), expected)
+                    self.assertEqual((native.calls, native.state), ([], before))
+                    result = self.call(tools, tool, request(base, **{field: corrected}))
+                    self.assertEqual(result["acknowledgment"], "verified")
+                    self.assertNotIn("hint", result)
+                    self.assertEqual(records.decode(native.state["comments"][-1]["body"])[field], corrected)
+
+    def test_unsafe_pointer_reply_is_the_same_for_every_field(self):
+        fixture = load("uri-admission.json")
+        for row in fixture["fields"]:
+            tool, field = (("outcome_define", "contract") if row["base"] == "contract"
+                           else ("outcome_observe", "observation"))
+            params = request(row["base"])
+            target = params[field]
+            for key in row["path"][:-1]:
+                target = target[key]
+            for text in fixture["rejected"]:
+                target[row["path"][-1]] = text
+                native = Native()
+                with self.subTest(path=row["path"], text=text):
+                    self.assertEqual(self.call(self.handlers(native), tool, params),
+                                     {"ok": False, "error": "unsafe_pointer", "may_have_persisted": False,
+                                      "diagnostics": ["unsafe_pointer"], "hint": UNSAFE_POINTER_HINT})
+                    self.assertEqual(native.calls, [])
+
+    def test_only_unsafe_pointer_replies_have_a_hint(self):
+        for changes, code in (({"notes": "password: synthetic"}, "sensitive_input"),
+                              ({"notes": "one\ntwo"}, "control_character"), ({"notes": 1}, "malformed_record"),
+                              ({"version": 2}, "unsupported_version"), ({"board": "other-board"}, "target_mismatch")):
+            with self.subTest(code=code):
+                result = self.call(self.handlers(Native()), "outcome_define", request("contract", **changes))
+                self.assertEqual(result, {"ok": False, "error": code, "may_have_persisted": False,
+                                          "diagnostics": [code]})
+
+        def unsafe_readback(native):
+            row = native.state["comments"][-1]
+            row["body"] = row["body"].replace("Workflow", "Workflow:changed")
+
+        native = Native()
+        native.after = unsafe_readback
+        tools = self.handlers(native)
+        result = self.call(tools, "outcome_define", request("contract"))
+        self.assertEqual(result, {"ok": False, "error": "write_unverified", "may_have_persisted": True,
+                                  "diagnostics": ["malformed_record"]})
+        for name in ("outcome_show", "outcome_check"):
+            result = self.call(tools, name, {"board": BOARD, "task_id": TASK})
+            self.assertEqual(set(result), {"ok", "view"})
+            self.assertEqual(result["view"]["diagnostics"], ["malformed_record"])
 
     def test_late_fork_points_to_participants_not_unrelated_history(self):
         for child_count in (2, 40):
